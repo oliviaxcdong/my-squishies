@@ -3462,13 +3462,17 @@ var qrcode = function() {
     updateSelection();
     $('toyName').textContent=copy[prefs.lang].names[diy.base];
   }
-  function exitStudio(){
-    if(window.engine?.workshopDips?.().length){
-      const spec=window.engine.workshopEnd();
-      if(spec){diy.dips=spec.dips||[];diy.shell=spec.shell||diy.shell;}
-    }
-    studioBar.hidden=true;
+  // Always close the wax workshop, even with zero dips. WS.active lingering
+  // keeps the pot on screen and makes press() bail out, so the toy looks frozen.
+  function leaveWorkshop(){
+    const spec=window.engine?.workshopEnd?.();
+    if(spec){diy.dips=spec.dips||[];diy.shell=spec.shell||diy.shell;}
     $('wsBar').hidden=true;
+    return spec;
+  }
+  function exitStudio(){
+    leaveWorkshop();
+    studioBar.hidden=true;
     window.engine?.studioOff();
   }
   studioDots($('studioCores'),CORE_COLORS,h=>{ diy.core=h; syncStudio(); refreshStudio(); });
@@ -3538,12 +3542,7 @@ var qrcode = function() {
 
   /* studio dock controls */
   $('openDiy').onclick=enterStudio;
-  function collectDips(){
-    if(window.engine?.workshopDips?.().length){
-      const spec=window.engine.workshopEnd();
-      if(spec){diy.dips=spec.dips||[];diy.shell=spec.shell||diy.shell;}
-    }
-  }
+  function collectDips(){ leaveWorkshop(); }
   function studioStartWorkshop(){
     window.engine?.workshop({base:diy.base,shell:diy.shell,core:diy.core,texture:diy.texture});
     $('wsBar').hidden=true;
@@ -3571,18 +3570,17 @@ var qrcode = function() {
   };
   $('studioExit').onclick=exitStudio;
   $('studioClose').onclick=exitStudio;
+  // Leave the workshop and make the toy squishable again, while the finish
+  // dock (name / save / share / close) stays on screen.
+  function enableSquishInStudio(){
+    leaveWorkshop();
+    const name=$('studioName').value.trim()||copy[prefs.lang].names[diy.base];
+    window.engine?.studioOff();
+    window.engine?.recipe(currentRecipe(name));
+  }
   let triedFromStudio=false;
   $('studioTry').onclick=()=>{
-    // ALWAYS close the wax workshop, even with zero dips. Otherwise WS.active
-    // stays true: the pot remains on screen and press() bails out, so the toy
-    // looks frozen ("no response"). wsEnd() hides the pot and clears WS.active.
-    const spec=window.engine?.workshopEnd?.();
-    if(spec){ diy.dips=spec.dips||[]; diy.shell=spec.shell||diy.shell; }
-    $('wsBar').hidden=true;
-    window.engine?.studioOff();
-    const name=$('studioName').value.trim()||copy[prefs.lang].names[diy.base];
-    window.engine?.recipe(currentRecipe(name));
-    // Keep the finish dock visible so save / share / close stay available.
+    enableSquishInStudio();
     triedFromStudio=true;
     studioSetStep(2);
     studioBar.hidden=false;
@@ -3592,12 +3590,14 @@ var qrcode = function() {
   $('studioSave').onclick=()=>{
     const name=$('studioName').value.trim();
     if(!name){ toast(copy[prefs.lang].toastName); $('studioName').focus(); return; }
+    enableSquishInStudio();
     const list=loadGallery();
     list.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2,6),...currentRecipe(name)});
     saveGallery(list.slice(0,60)); renderGallery(); toast(copy[prefs.lang].toastSaved);
   };
   $('studioShare').onclick=()=>{
     const name=$('studioName').value.trim()||copy[prefs.lang].names[diy.base];
+    enableSquishInStudio();
     openShare(currentRecipe(name));
   };
 
@@ -3641,9 +3641,16 @@ var qrcode = function() {
   };
   syncDiyInputs();
   document.querySelectorAll('#wsSteps .ws-step').forEach(b=>pressed(b,Number(b.dataset.step)===0));
+  // A shared recipe must be applied synchronously once the 3D engine is ready.
+  // setTimeout used to delay this until the main thread was free (seconds on
+  // slow devices), so the toy looked like the default one on first open.
+  let pendingRecipe=null;
   try{
     const code=new URLSearchParams(location.search).get('r');
-    if(code){ const spec=decodeRecipe(code); if(spec) setTimeout(()=>applyRecipe(spec),60); }
+    if(code){
+      const spec=decodeRecipe(code);
+      if(spec){ pendingRecipe=spec; if(Number.isInteger(spec.base))prefs.index=spec.base; }
+    }
   }catch{}
 
   let level = 0;
@@ -3663,6 +3670,10 @@ var qrcode = function() {
       if (cards[id]) cards[id].firstElementChild.src = dataUrl;
     },
     customName(name){ customName=name; updateSelection(); },
+    applyPendingRecipe(){
+      if(!pendingRecipe)return;
+      const spec=pendingRecipe; pendingRecipe=null; applyRecipe(spec);
+    },
     refreshGallery(){ renderGallery(); },
     dipped(ok,count){ onDipped(ok,count); },
     waxShow(color){ const s=$('waxSurface'); if(s){s.hidden=false;s.style.background='radial-gradient(ellipse at 42% 38%,#ffffffcc,transparent 52%),'+(color.length===7?color+'d9':color)} },
@@ -5214,6 +5225,9 @@ window.addEventListener('pageshow',wake);
 window.addEventListener('blur',()=>{stopPointers();wake()});
 document.addEventListener('visibilitychange',()=>{stopPointers();wake()});
 choose(ui.index);
+// Apply a shared recipe in the same tick the engine becomes ready, before the
+// first paint — no timer, no default-toy flash.
+window.ui?.applyPendingRecipe?.();
 // Engine is ready now: redraw gallery cards with real toy snapshots.
 window.ui?.refreshGallery?.();
 })();
