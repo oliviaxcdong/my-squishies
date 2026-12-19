@@ -4928,6 +4928,11 @@ function choose(id,palette){
     active.pile.traverse(o=>o.geometry?.dispose());
   }
   active=get(id,palette);scene.add(active.pivot,active.pile);
+  // A cached toy can still carry the downward offset left over from a
+  // previous wax dip (WS.active writes pivot.position.y = WS.dragY). Reset
+  // it on every (re)select so switching colour/recipe in the studio never
+  // makes the toy appear to drop. WS branches re-apply the dip offset after.
+  active.pivot.position.y=0;
   enter=performance.now();ui.force(0);resize();
   clearTimeout(prepare);
   // Partition the selected toy off the first input path, after its entrance.
