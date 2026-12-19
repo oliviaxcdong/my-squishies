@@ -287,6 +287,12 @@
       box-shadow:0 8px 26px #0003;
     }
     .toast.show { opacity:1; transform:translate(-50%,0) }
+    .guest-save {
+      position:absolute; z-index:4; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 20px);
+      transform:translateX(-50%); white-space:nowrap; border-radius:30px;
+      padding:13px 26px; font-size:1rem; font-weight:750;
+      background:var(--purple); color:#fff; box-shadow:0 8px 26px #4a2f6b45;
+    }
     /* Wax surface is now rendered inside the 3D scene so the steel pot's front
        wall correctly occludes it and the toy shows through. The DOM layer is
        kept in markup for compatibility but never displayed. */
@@ -348,29 +354,34 @@
     [data-theme="blue"] .studio-step[aria-pressed="true"] { background:#54629a; color:#fff }
     [data-theme="blue"] .studio-line,[data-theme="blue"] .studio-hint { color:#cfc6e6 }
     [data-theme="blue"] .studio-exit { background:#33406a; color:#eee }
-    #shareOverlay {
+    #shareOverlay, #importOverlay {
       position:absolute; inset:0; z-index:9; display:flex; align-items:center; justify-content:center;
       padding:20px; background:rgba(32,22,40,.44); animation:appear .17s ease-out;
     }
-    #shareCard {
+    #shareCard, #importCard {
       width:min(100%,360px); background:#fffdfb; border-radius:26px; padding:20px;
       box-shadow:0 18px 50px #23163140; text-align:center;
     }
-    #shareHead h2 { font-size:1.2rem }
+    #shareHead h2, #importCard h2 { font-size:1.2rem }
     #shareHead { margin-bottom:12px }
     #shareHead .round { background:#f2eef6 }
+    #importCard .round { background:#f2eef6 }
     #shareQr { display:flex; justify-content:center; padding:10px; background:#fff; border-radius:18px; box-shadow:inset 0 0 0 1px #eee }
     #shareQr svg { width:min(60vw,220px); height:auto }
-    #shareHint { color:#6a5f73; font-size:.9rem; margin:12px 0 }
+    #shareHint, #importHint { color:#6a5f73; font-size:.9rem; margin:12px 0 }
+    #importCard { text-align:left }
+    #importCard .row { align-items:center }
+    #importInput { width:100%; margin:4px 0 12px }
+    #importCard .actions { justify-content:flex-end }
     .share-link-row { display:flex; gap:7px }
     .share-link-row input {
       flex:1; min-width:0; padding:10px; border:1px solid #e2dce3; border-radius:12px;
       font-size:.78rem; background:#faf8fa; color:#5a5063;
     }
     .share-link-row .primary { white-space:nowrap }
-    [data-theme="blue"] .setting, [data-theme="blue"] .gcard, [data-theme="blue"] #shareCard { background:#2b375c; box-shadow:inset 0 0 0 1px #ffffff1c }
-    [data-theme="blue"] .name-input, [data-theme="blue"] .share-link-row input { background:#1c2747; color:#f5f1ff; border-color:#ffffff26 }
-    [data-theme="blue"] .gallery-bar, [data-theme="blue"] #shareHint, [data-theme="blue"] .custom-color { color:#cfc6e6 }
+    [data-theme="blue"] .setting, [data-theme="blue"] .gcard, [data-theme="blue"] #shareCard, [data-theme="blue"] #importCard { background:#2b375c; box-shadow:inset 0 0 0 1px #ffffff1c }
+    [data-theme="blue"] .name-input, [data-theme="blue"] .share-link-row input, [data-theme="blue"] #importInput { background:#1c2747; color:#f5f1ff; border-color:#ffffff26 }
+    [data-theme="blue"] .gallery-bar, [data-theme="blue"] #shareHint, [data-theme="blue"] #importHint, [data-theme="blue"] .custom-color { color:#cfc6e6 }
     @media (hover:hover) {
       .round:hover { background:#ffffffcf; transform:translateY(-1px) }
       [data-theme="blue"] .hud .round:hover { background:#ffffff33 }
@@ -449,6 +460,7 @@
   </svg>
   <main id="stage">
     <canvas id="game" tabindex="0" aria-label="轻点或长按捏捏，滑动旋转"></canvas>
+    <button type="button" id="guestSave" class="guest-save" data-text="guestSave" hidden>收进我的展馆</button>
     <header class="hud">
       <div class="row">
         <div class="brand">
@@ -530,7 +542,7 @@
           <div class="setting">
             <h3 data-text="wsLiquid">蜡液颜色</h3>
             <div class="colors" id="waxColors" role="group" aria-label="蜡液颜色" hidden></div>
-            <label class="custom-color" for="waxColor" hidden><span data-text="diyCustom">自定义</span><input type="color" id="waxColor" value="#f0d9b5"></label>
+            <label class="custom-color" for="waxColor" hidden><span data-text="diyCustom">自定义</span><input type="color" id="waxColor" value="#ffffff"></label>
             <p class="ws-feel-desc" id="dipStatus" data-text="wsDipHint">在屏幕上把捏捏往下拖，浸进蜡液里。可反复蘸，形成层层半透明蜡壳。</p>
           </div>
           <div class="setting">
@@ -551,12 +563,10 @@
         <div class="gallery-bar">
           <span id="galleryCount" data-text="galleryEmpty">展馆还是空的</span>
           <div class="gallery-tools">
-            <button type="button" id="galleryImport" class="chip" data-text="galleryImport">导入</button>
-            <button type="button" id="galleryExport" class="chip" data-text="galleryExport">导出</button>
+            <button type="button" id="galleryImport" class="chip" data-text="galleryImport">粘贴链接</button>
           </div>
         </div>
         <div id="galleryGrid" class="gallery-grid"></div>
-        <input type="file" id="galleryFile" accept="application/json,.json" hidden>
       </div>
       <div class="view" id="settings" hidden>
         <div class="setting">
@@ -648,6 +658,20 @@
       <div class="share-link-row">
         <input type="text" id="shareLink" readonly aria-label="分享链接">
         <button type="button" id="shareCopy" class="primary" data-text="shareCopy">复制链接</button>
+      </div>
+    </div>
+  </div>
+  <div id="importOverlay" hidden>
+    <div id="importCard" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="row" id="importHead">
+        <h2 id="importTitle" data-text="importTitle">粘贴分享链接</h2>
+        <button type="button" id="importClose" class="round" aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <p id="importHint" data-text="importHint">把别人发给你的链接粘贴进来，就能把他的捏捏收进你的展馆。</p>
+      <input type="text" id="importInput" class="name-input" placeholder="https://.../?r=..." aria-label="分享链接">
+      <div class="actions">
+        <button type="button" id="importCancel" class="ghost" data-text="importCancel">取消</button>
+        <button type="button" id="importConfirm" class="primary" data-text="importConfirm">收进展馆</button>
       </div>
     </div>
   </div>
@@ -3002,9 +3026,11 @@ var qrcode = function() {
       names:['脆皮土豆','薄荷巧巧','莓雪方','小海豹','小兔子','小猪','碱水包','菠萝包','圆球'],
       diy:'做捏捏', gallery:'展馆', diyShape:'① 选造型', diyShell:'② 脆皮颜色', diyCore:'③ 内馅颜色',
       diyCustom:'自定义', diyName:'④ 起个名字', diyRandom:'随机一个', diyPreview:'预览', diySave:'收进展馆', diyShare:'分享',
-      galleryEmpty:'展馆还是空的，去做一个捏捏吧', galleryImport:'导入', galleryExport:'导出',
+      galleryEmpty:'展馆还是空的，去做一个捏捏吧', galleryImport:'粘贴链接',
       shareTitle:'分享捏捏', shareHint:'让别人扫码，拿到同款配方', shareCopy:'复制链接',
-      toastSaved:'已收进展馆', toastCopied:'链接已复制', toastImported:'导入成功', toastImportedFail:'导入失败', toastName:'起个名字吧',
+      guestSave:'收进我的展馆', importTitle:'粘贴分享链接', importHint:'把别人发给你的链接粘贴进来，就能把他的捏捏收进你的展馆。',
+      importCancel:'取消', importConfirm:'收进展馆', importFail:'链接无效，请检查后重试',
+      toastSaved:'已收进展馆', toastCopied:'链接已复制', toastImported:'已收进展馆', toastImportedFail:'链接无效，请检查后重试', toastName:'起个名字吧',
       wsStep1:'① 内馅', wsStep2:'② 手感', wsStep3:'③ 浸蜡', wsNext:'下一步 · 选手感', wsNextDip:'下一步 · 浸蜡',
       wsBack:'上一步', wsTry:'试捏一下', wsFinish:'完成浸蜡', wsFeel:'内馅手感（捏起来什么感觉）', wsLiquid:'蜡液颜色',
       wsStep1Hint:'先定内馅——选好颜色和造型，点下一步试试手感。',
@@ -3026,9 +3052,11 @@ var qrcode = function() {
       names:['脆皮土豆','薄荷巧巧','莓雪方','小海豹','小兔子','小豬','鹼水包','菠蘿包','圓球'],
       diy:'做捏捏', gallery:'展館', diyShape:'① 選造型', diyShell:'② 脆皮顏色', diyCore:'③ 內餡顏色',
       diyCustom:'自訂', diyName:'④ 取個名字', diyRandom:'隨機一個', diyPreview:'預覽', diySave:'收進展館', diyShare:'分享',
-      galleryEmpty:'展館還是空的，去做一個捏捏吧', galleryImport:'匯入', galleryExport:'匯出',
+      galleryEmpty:'展館還是空的，去做一個捏捏吧', galleryImport:'貼上連結',
       shareTitle:'分享捏捏', shareHint:'讓別人掃碼，拿到同款配方', shareCopy:'複製連結',
-      toastSaved:'已收進展館', toastCopied:'連結已複製', toastImported:'匯入成功', toastImportedFail:'匯入失敗', toastName:'取個名字吧',
+      guestSave:'收進我的展館', importTitle:'貼上分享連結', importHint:'把別人發給你的連結貼上來，就能把他的捏捏收進你的展館。',
+      importCancel:'取消', importConfirm:'收進展館', importFail:'連結無效，請檢查後重試',
+      toastSaved:'已收進展館', toastCopied:'連結已複製', toastImported:'已收進展館', toastImportedFail:'連結無效，請檢查後重試', toastName:'取個名字吧',
       wsStep1:'① 內餡', wsStep2:'② 手感', wsStep3:'③ 浸蠟', wsNext:'下一步 · 選手感', wsNextDip:'下一步 · 浸蠟',
       wsBack:'上一步', wsTry:'試捏一下', wsFinish:'完成浸蠟', wsFeel:'內餡手感（捏起來什麼感覺）', wsLiquid:'蠟液顏色',
       wsStep1Hint:'先定內餡——選好顏色和造型，點下一步試試手感。',
@@ -3050,9 +3078,11 @@ var qrcode = function() {
       names:['Crispy Potato','Mint Choco','Berry Snow','Little Seal','Bunny','Piggy','Pretzel Bun','Pineapple Bun','Round Ball'],
       diy:'Make', gallery:'Gallery', diyShape:'① Pick a shape', diyShell:'② Shell color', diyCore:'③ Filling color',
       diyCustom:'Custom', diyName:'④ Name it', diyRandom:'Surprise me', diyPreview:'Preview', diySave:'Save to gallery', diyShare:'Share',
-      galleryEmpty:'Your gallery is empty. Make a squishy first.', galleryImport:'Import', galleryExport:'Export',
+      galleryEmpty:'Your gallery is empty. Make a squishy first.', galleryImport:'Paste link',
       shareTitle:'Share squishy', shareHint:'Let others scan to get the same recipe', shareCopy:'Copy link',
-      toastSaved:'Saved to gallery', toastCopied:'Link copied', toastImported:'Imported', toastImportedFail:'Import failed', toastName:'Give it a name',
+      guestSave:'Save to my gallery', importTitle:'Paste a share link', importHint:'Paste the link someone sent you to save their squishy to your gallery.',
+      importCancel:'Cancel', importConfirm:'Save to gallery', importFail:'Invalid link, please check and try again',
+      toastSaved:'Saved to gallery', toastCopied:'Link copied', toastImported:'Saved to gallery', toastImportedFail:'Invalid link, please check and try again', toastName:'Give it a name',
       wsStep1:'① Filling', wsStep2:'② Feel', wsStep3:'③ Dip', wsNext:'Next · Pick feel', wsNextDip:'Next · Wax dip',
       wsBack:'Back', wsTry:'Try squishing', wsFinish:'Finish dipping', wsFeel:'Filling feel (how it squishes)', wsLiquid:'Wax color',
       wsStep1Hint:'Pick the filling first — choose a color and shape, then next to try the feel.',
@@ -3253,7 +3283,7 @@ var qrcode = function() {
   };
 
   /* ---------- DIY / gallery / share ---------- */
-  const SHELL_COLORS=['#f0d9b5','#ffe0dd','#ffffff','#cbe6f5','#d9f2e6','#f3e0f7','#e8dcc8',
+  const SHELL_COLORS=['#ffffff','#ffe0dd','#ffffff','#cbe6f5','#d9f2e6','#f3e0f7','#e8dcc8',
     '#f7c9c9','#f5d98a','#bfe0d0','#c9d4f5','#e6cdf0','#8d7f73','#5a6b82','#3f7d6e','#7a5a8c',
     '#d98a8a','#c99a4e','#7aa896','#8494c4','#b28ac2','#4a3f37','#2c3a4d','#26564a','#5a3f6b'];
   const CORE_COLORS=['#f9bf57','#90cfbd','#fff5ef','#a8cddd','#ffadc5','#ffedc2','#ffe0a1','#ffe9a8'];
@@ -3261,7 +3291,7 @@ var qrcode = function() {
     '蜜桃啵啵','芋泥波波','焦糖布丁','海盐芝士','青提苏打','椰子冻冻','缤纷果果','软乎乎'];
   const GALLERY_KEY='my-squishies:gallery-v1';
   const FEEL_KEYS=['clay','slow','water','burst','putty'];
-  const diy={base:0,shell:'#f0d9b5',core:'#f9bf57',texture:'slow',dips:[]};
+  const diy={base:0,shell:'#ffffff',core:'#f9bf57',texture:'slow',dips:[]};
   let wsStep=0;
 
   function hexToBytes(hex){ const h=hex.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
@@ -3328,6 +3358,12 @@ var qrcode = function() {
       grid.appendChild(card);
     });
   }
+  function saveSpecToGallery(spec){
+    const name=spec.name||copy[prefs.lang].names[spec.base]||'';
+    const list=loadGallery();
+    list.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2,6),base:spec.base,shell:spec.shell,core:spec.core,texture:spec.texture,dips:spec.dips||[],name});
+    saveGallery(list.slice(0,60)); renderGallery();
+  }
   function saveCurrent(){
     const name=$('diyName').value.trim();
     if(!name){ toast(copy[prefs.lang].toastName); $('diyName').focus(); return; }
@@ -3372,6 +3408,15 @@ var qrcode = function() {
       return {base,shell:hex(1),core:hex(4),name};
     }catch{ return null }
   }
+  // Accept a full share link (…?r=CODE) or a bare recipe code.
+  function specFromLink(text){
+    const raw=(text||'').trim(); if(!raw)return null;
+    let code=raw;
+    try{ const u=new URL(raw); code=u.searchParams.get('r')||'' }catch{}
+    if(!code)return null;
+    const spec=decodeRecipe(code);
+    return spec && Number.isInteger(spec.base) && spec.base>=0 && spec.base<=8 ? spec : null;
+  }
   function shareUrl(spec){
     const u=new URL(location.href); u.search=''; u.hash=''; u.searchParams.set('r',encodeRecipe(spec));
     return u.toString();
@@ -3390,7 +3435,7 @@ var qrcode = function() {
   }
   function closeShare(){ $('shareOverlay').hidden=true }
 
-  const WAX_COLORS=['#f0d9b5']; // 默认半透明蜡：不再提供多种蜡色
+  const WAX_COLORS=['#ffffff']; // 默认半透明蜡：不再提供多种蜡色
   function pickWax(h){ diy.shell=h; window.engine?.workshopColor(h); syncDiyInputs(); }
 
   /* ---------- live studio: floating dock, toy always on screen ---------- */
@@ -3618,26 +3663,38 @@ var qrcode = function() {
     try{ await navigator.clipboard.writeText(link) }catch{ $('shareLink').select(); document.execCommand?.('copy') }
     toast(copy[prefs.lang].toastCopied);
   };
-  $('galleryExport').onclick=()=>{
-    const blob=new Blob([JSON.stringify(loadGallery(),null,2)],{type:'application/json'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='我的捏捏展馆.json'; a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  function openImport(){
+    const s=copy[prefs.lang];
+    $('importTitle').textContent=s.importTitle; $('importHint').textContent=s.importHint;
+    $('importCancel').textContent=s.importCancel; $('importConfirm').textContent=s.importConfirm;
+    $('importInput').value=''; $('importOverlay').hidden=false;
+    $('importInput').focus();
+  }
+  function closeImport(){ $('importOverlay').hidden=true }
+  $('galleryImport').onclick=openImport;
+  $('importClose').onclick=closeImport;
+  $('importCancel').onclick=closeImport;
+  $('importOverlay').onclick=e=>{ if(e.target===$('importOverlay'))closeImport() };
+  $('importConfirm').onclick=()=>{
+    const spec=specFromLink($('importInput').value);
+    if(!spec){ toast(copy[prefs.lang].importFail); return; }
+    saveSpecToGallery(spec); closeImport(); toast(copy[prefs.lang].toastImported);
   };
-  $('galleryImport').onclick=()=>$('galleryFile').click();
-  $('galleryFile').onchange=e=>{
-    const f=e.target.files?.[0]; if(!f)return;
-    const r=new FileReader();
-    r.onload=()=>{
-      try{
-        const incoming=JSON.parse(r.result); if(!Array.isArray(incoming))throw 0;
-        const clean=incoming.filter(x=>x&&x.base>=0&&x.base<=7&&/^#[0-9a-f]{6}$/i.test(x.shell||'')&&/^#[0-9a-f]{6}$/i.test(x.core||'')).slice(0,60);
-        const list=loadGallery(); const seen=new Set(list.map(x=>x.id));
-        clean.forEach(x=>{ if(!seen.has(x.id))list.push(x) });
-        saveGallery(list); renderGallery(); toast(copy[prefs.lang].toastImported);
-      }catch{ toast(copy[prefs.lang].toastImportedFail) }
-      e.target.value='';
-    };
-    r.readAsText(f);
+  $('importInput').addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); $('importConfirm').click(); }
+  });
+
+  // A visitor who opens someone else's share link can save that squishy to
+  // their own gallery with one tap. The button shows only for a shared recipe.
+  let guestSpec=null;
+  function showGuestSave(spec){
+    guestSpec=spec||null;
+    $('guestSave').hidden=!guestSpec;
+  }
+  $('guestSave').onclick=()=>{
+    if(!guestSpec)return;
+    saveSpecToGallery(guestSpec); showGuestSave(null);
+    toast(copy[prefs.lang].toastSaved);
   };
   syncDiyInputs();
   document.querySelectorAll('#wsSteps .ws-step').forEach(b=>pressed(b,Number(b.dataset.step)===0));
@@ -3672,7 +3729,9 @@ var qrcode = function() {
     customName(name){ customName=name; updateSelection(); },
     applyPendingRecipe(){
       if(!pendingRecipe)return;
-      const spec=pendingRecipe; pendingRecipe=null; applyRecipe(spec);
+      const spec=pendingRecipe; pendingRecipe=null;
+      applyRecipe(spec);
+      showGuestSave(spec);
     },
     refreshGallery(){ renderGallery(); },
     dipped(ok,count){ onDipped(ok,count); },
@@ -3719,10 +3778,10 @@ function tintModel(model, palette){
   });
   return model;
 }
-/* Translucent wax dips. The FILLING color is the base and each wax layer is
-   blended over it, so the filling shows through (semi-transparent shell).
-   Baked per-vertex lightness is kept so spots and relief survive; bands stack
-   by immersion height with a soft blend at each seam. */
+/* Translucent WHITE wax dips. The FILLING color stays dominant: a thin white
+   veil is laid over it so the filling still reads through clearly. Baked
+   per-vertex lightness is kept so spots and relief survive; bands stack by
+   immersion height with a soft blend at each seam. */
 function tintLayers(model,palette){
   const dips=palette?.dips;
   if(!dips||!dips.length) return tintModel(model,palette);
@@ -3734,7 +3793,9 @@ function tintLayers(model,palette){
   core.getHSL(ch);
   const box=new T.Box3().setFromObject(model);
   const minY=box.min.y,span=Math.max(.05,box.max.y-box.min.y);
-  const EDGE=.09,COAT=.62; // how much wax tint sits over the filling; rest shows through
+  // Thin frosted-white veil: keep the filling hue/lightness, lift it a little
+  // toward white so it reads as a translucent wax coat without hiding color.
+  const EDGE=.09,COAT=.30,LIFT=.20;
   const blend=new T.Color(),base=new T.Color(),wax=new T.Color(),vertex=new T.Color();
   function waxHSL(y01){
     let idx=-1;
@@ -3751,10 +3812,16 @@ function tintLayers(model,palette){
   function paint(c,y01){
     c.getHSL(hsl);
     if(hsl.l<0.16)return; // keep eyes / seams dark
+    // Start from the FILLING color at its baked lightness so relief survives.
     const L=hsl.l;
     base.setHSL(ch.h,ch.s,L);
     const w=waxHSL(y01);
-    if(w){ wax.setHSL(w.h,w.s,L); base.lerp(wax,COAT); }
+    if(w){
+      // Frosted white wax: keep the filling's hue & saturation, lift lightness
+      // toward white so it reads translucent instead of painting over color.
+      wax.setHSL(ch.h, ch.s*0.9, Math.min(1, L+(1-L)*LIFT));
+      base.lerp(wax,COAT);
+    }
     c.copy(base);
   }
   model.traverse(o=>{
@@ -4878,7 +4945,7 @@ function clear(){
 /* ---------- live DIY studio (toy stays centered, spins, never fractures) ---------- */
 const STUDIO={active:false};
 /* ---------- 3D wax-dipping workshop ---------- */
-const WS={active:false,group:null,liquid:null,ripples:[],dips:[],color:'#f0d9b5',core:'#f9bf57',
+const WS={active:false,group:null,liquid:null,ripples:[],dips:[],color:'#ffffff',core:'#f9bf57',
   base:0,texture:'slow',restY:0,liquidY:0,dragY:null,level:0,drag:null,lastRipple:0};
 const WS_SCALE=.62,WS_R=1.2*WS_SCALE;
 const POT_RX=1.35,POT_RY=1.5; // 锅体放大：横向 1.35×、纵深 1.5×
@@ -4954,7 +5021,7 @@ function wsLayout(){
 function wsStart(spec){
   if(!WS.group){const c=makeCauldron();WS.group=c.group;WS.liquid=c.liquid;WS.ripples=c.ripples;scene.add(WS.group)}
   WS.active=true;WS.base=spec.base;WS.core=spec.core;WS.texture=spec.texture||'clay';
-  WS.color=spec.shell||'#f0d9b5';WS.dips=[];WS.dragY=null;WS.level=0;
+  WS.color=spec.shell||'#ffffff';WS.dips=[];WS.dragY=null;WS.level=0;
   WS.liquid.material.color.set(WS.color);WS.group.visible=true;WS.liquid.visible=true;
   ui.waxShow?.(WS.color);
   choose(spec.base,{shell:WS.color,core:WS.core,texture:WS.texture});
